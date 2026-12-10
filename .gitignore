@@ -1,0 +1,66 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.envrc
+*.local
+compose.override.yml
+compose.override.yaml
+docker-compose.override.yml
+docker-compose.override.yaml
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+
+# Go binaries, test outputs, and profiles
+/bin/
+*.exe
+*.test
+*.prof
+*.pprof
+coverage.out
+go.work.user
+
+# Node.js, TypeScript, and frontend build artifacts
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+.vite/
+.eslintcache
+.stylelintcache
+.npm/
+.pnpm-store/
+
+# Test reports, logs, and temporary files
+coverage/
+test-results/
+playwright-report/
+*.log
+*.pid
+/tmp/
+/.tmp/
+/.cache/
+
+# Local service volumes and database backups
+/pgdata/
+/redis-data/
+/kafka-data/
+/backups/
+*.sql.gz
+*.dump
+dump.rdb
+appendonly.aof
+
+# Editor and operating-system files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini
