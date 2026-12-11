@@ -9,12 +9,12 @@
 
 ## Phase 2 — Telemetry ingestion and processing
 
-- Accept OTLP metrics in Go for the first end-to-end slice. Add logs and traces once the metrics pipeline is verified.
-- Publish validated telemetry to Kafka and consume it with Go workers. Define partitioning, bounded retries, duplicate handling, and backpressure behavior.
-- Create PostgreSQL migrations for service metadata and initial telemetry storage. Define indexes and retention, and exercise the pipeline with integration tests against PostgreSQL and Kafka.
+- Instrument the Go API and send OTLP metrics to an OpenTelemetry Collector. Export batched metrics to Kafka and consume them with Go workers using bounded retries and backpressure.
+- Aggregate recent HTTP and runtime metrics in memory. Expose a live preview and verify malformed-record handling and local Kafka recovery.
 
 ## Phase 3 — Query APIs and live console
 
+- Add PostgreSQL migrations, indexes, and retention for service metadata and historical telemetry. Integrate persistent queries and test the data path against PostgreSQL and Kafka.
 - Build Go endpoints for service inventory, time-windowed queries, and correlations by service, environment, and trace ID. Add a live stream with reconnect behavior.
 - Build React TypeScript views for service health, time-series exploration, and correlated logs and traces. Add alert rules and alert history once the query path is stable.
 - Design a premium, modern enterprise SaaS dashboard inspired by Linear, Vercel, Datadog, and Grafana. Give CloudPulse a distinct visual identity, with consistent typography, spacing, and color palettes across professional dark and light themes. Avoid generic AI-generated design patterns.

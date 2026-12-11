@@ -12,12 +12,20 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  RadioTower,
   RefreshCw,
   Server,
   Sun,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   getSamples,
   operationalCount,
@@ -26,6 +34,7 @@ import {
   type Range,
 } from "./demo";
 import { useHealth } from "./health";
+import { LiveTelemetry } from "./LiveTelemetry";
 import { ServiceHealth, ServiceTable } from "./Services";
 
 const TrafficChart = lazy(() =>
@@ -73,6 +82,7 @@ const navigation = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "traffic", label: "Traffic", icon: Activity },
   { id: "services", label: "Services", icon: Server },
+  { id: "live-telemetry", label: "Live telemetry", icon: RadioTower },
 ] as const;
 
 const hourSamples = getSamples("1H");
@@ -125,6 +135,8 @@ export function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [section, setSection] = useState(currentSection);
+  const live = section.id === "live-telemetry";
+  const wasLive = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [metric, setMetric] = useState<Exclude<Metric, "health">>("requests");
   const [range, setRange] = useState<Range>("1H");
@@ -138,6 +150,18 @@ export function App() {
     window.addEventListener("hashchange", syncSection);
     return () => window.removeEventListener("hashchange", syncSection);
   }, []);
+
+  useLayoutEffect(() => {
+    if (live) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.getElementById("main")?.focus({ preventScroll: true });
+    } else if (wasLive.current) {
+      const target = document.getElementById(section.id);
+      target?.scrollIntoView({ behavior: "instant" });
+      target?.focus({ preventScroll: true });
+    }
+    wasLive.current = live;
+  }, [live, section.id]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -277,7 +301,15 @@ export function App() {
           </nav>
           <div className="toolbar">
             <span className="demo-label">
-              <FlaskConical size={14} /> Simulated data
+              {live ? (
+                <>
+                  <RadioTower size={14} /> Live data
+                </>
+              ) : (
+                <>
+                  <FlaskConical size={14} /> Simulated data
+                </>
+              )}
             </span>
             <button
               className="icon-button"
@@ -295,107 +327,121 @@ export function App() {
         </header>
 
         <main id="main" tabIndex={-1}>
-          <section className="intro" id="overview" tabIndex={-1}>
-            <div>
-              <h1>Infrastructure overview</h1>
-              <p>
-                Monitor service health, traffic, and performance across your
-                fleet.
-              </p>
-            </div>
-            <button
-              className="outline-button"
-              onClick={() => void refresh()}
-              disabled={health.isFetching}
-            >
-              <RefreshCw
-                size={15}
-                className={health.isFetching ? "spinning" : undefined}
-              />{" "}
-              Refresh API status
-            </button>
-          </section>
-
-          {health.isError && (
-            <div className="error-banner" role="alert">
-              <CircleAlert size={17} />
-              <span>
-                <strong>CloudPulse API is unreachable.</strong> Start the
-                backend, then refresh API status. The dashboard below uses
-                simulated data.
-              </span>
-            </div>
-          )}
-
-          <div className="metric-grid" aria-label="Simulated key metrics">
-            {metrics.map(({ id, label, value, delta, trend, icon: Icon }) => {
-              const content = (
-                <>
-                  <span className="metric-top">
-                    <span>{label}</span>
-                    <Icon size={17} />
-                  </span>
-                  <span className="metric-reading">
-                    <strong className="metric-value">{value}</strong>
-                    <Sparkline metric={id} />
-                  </span>
-                  <span
-                    className={`metric-delta ${trend === "warning" ? "warning" : "success"}`}
-                  >
-                    {id !== "health" &&
-                      (trend === "down" ? (
-                        <ArrowDownRight size={14} />
-                      ) : (
-                        <ArrowUpRight size={14} />
-                      ))}
-                    {delta}
-                    <small>
-                      {id === "health" ? "in this fleet" : "vs previous window"}
-                    </small>
-                  </span>
-                </>
-              );
-              return id === "health" ? (
-                <article className="metric-card" key={id}>
-                  {content}
-                </article>
-              ) : (
+          {live ? (
+            <LiveTelemetry />
+          ) : (
+            <>
+              <section className="intro" id="overview" tabIndex={-1}>
+                <div>
+                  <h1>Infrastructure overview</h1>
+                  <p>
+                    Monitor service health, traffic, and performance across your
+                    fleet.
+                  </p>
+                </div>
                 <button
-                  type="button"
-                  className="metric-card"
-                  key={id}
-                  aria-pressed={metric === id}
-                  aria-controls="traffic"
-                  onClick={() => setMetric(id)}
+                  className="outline-button"
+                  onClick={() => void refresh()}
+                  disabled={health.isFetching}
                 >
-                  {content}
+                  <RefreshCw
+                    size={15}
+                    className={health.isFetching ? "spinning" : undefined}
+                  />{" "}
+                  Refresh API status
                 </button>
-              );
-            })}
-          </div>
+              </section>
 
-          <div className="insights-grid">
-            <Suspense
-              fallback={
-                <section
-                  className="panel chart-loading"
-                  id="traffic"
-                  tabIndex={-1}
-                  aria-busy="true"
-                  aria-label="Loading chart"
+              {health.isError && (
+                <div className="error-banner" role="alert">
+                  <CircleAlert size={17} />
+                  <span>
+                    <strong>CloudPulse API is unreachable.</strong> Start the
+                    backend, then refresh API status. The dashboard below uses
+                    simulated data.
+                  </span>
+                </div>
+              )}
+
+              <div className="metric-grid" aria-label="Simulated key metrics">
+                {metrics.map(
+                  ({ id, label, value, delta, trend, icon: Icon }) => {
+                    const content = (
+                      <>
+                        <span className="metric-top">
+                          <span>{label}</span>
+                          <Icon size={17} />
+                        </span>
+                        <span className="metric-reading">
+                          <strong className="metric-value">{value}</strong>
+                          <Sparkline metric={id} />
+                        </span>
+                        <span
+                          className={`metric-delta ${trend === "warning" ? "warning" : "success"}`}
+                        >
+                          {id !== "health" &&
+                            (trend === "down" ? (
+                              <ArrowDownRight size={14} />
+                            ) : (
+                              <ArrowUpRight size={14} />
+                            ))}
+                          {delta}
+                          <small>
+                            {id === "health"
+                              ? "in this fleet"
+                              : "vs previous window"}
+                          </small>
+                        </span>
+                      </>
+                    );
+                    return id === "health" ? (
+                      <article className="metric-card" key={id}>
+                        {content}
+                      </article>
+                    ) : (
+                      <button
+                        type="button"
+                        className="metric-card"
+                        key={id}
+                        aria-pressed={metric === id}
+                        aria-controls="traffic"
+                        onClick={() => setMetric(id)}
+                      >
+                        {content}
+                      </button>
+                    );
+                  },
+                )}
+              </div>
+
+              <div className="insights-grid">
+                <Suspense
+                  fallback={
+                    <section
+                      className="panel chart-loading"
+                      id="traffic"
+                      tabIndex={-1}
+                      aria-busy="true"
+                      aria-label="Loading chart"
+                    >
+                      <div className="skeleton" />
+                    </section>
+                  }
                 >
-                  <div className="skeleton" />
-                </section>
-              }
-            >
-              <TrafficChart metric={metric} range={range} onRange={setRange} />
-            </Suspense>
-            <ServiceHealth />
-          </div>
-          <ServiceTable />
-          <footer>
-            CloudPulse <span>·</span> Demonstration telemetry
-          </footer>
+                  <TrafficChart
+                    metric={metric}
+                    range={range}
+                    onRange={setRange}
+                  />
+                </Suspense>
+                <ServiceHealth />
+              </div>
+              <ServiceTable />
+              <footer>
+                CloudPulse <span>·</span> Demonstration telemetry
+              </footer>
+            </>
+          )}
         </main>
       </div>
       {toast && (

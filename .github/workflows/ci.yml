@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: backend/go.mod
-          cache: false
+          cache-dependency-path: backend/go.sum
       - name: Check Go formatting
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
@@ -41,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm test
@@ -49,13 +50,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
       - run: docker compose config --quiet
       - run: docker compose up --build --wait --wait-timeout 180
-      - name: Smoke test
-        run: |
-          curl --fail --retry 10 --retry-connrefused http://127.0.0.1:13133/
-          curl --fail http://127.0.0.1:5173/
-          curl --fail http://127.0.0.1:5173/api/health | jq -e '.status == "ok" and .service == "cloudpulse-api"'
+      - name: Verify telemetry, malformed records, and Kafka recovery
+        run: node scripts/verify-pipeline.mjs
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

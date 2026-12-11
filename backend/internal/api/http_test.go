@@ -5,10 +5,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"github.com/haswanth9/cloudpulse/backend/internal/telemetry"
 )
 
 func TestHealth(t *testing.T) {
-	server := httptest.NewServer(Handler())
+	server := httptest.NewServer(Handler(telemetry.NewStore(false, time.Now())))
 	defer server.Close()
 
 	response, err := server.Client().Get(server.URL + "/api/health")
@@ -40,12 +43,40 @@ func TestRouting(t *testing.T) {
 		{http.MethodGet, "/missing", http.StatusNotFound},
 	} {
 		response := httptest.NewRecorder()
-		Handler().ServeHTTP(response, httptest.NewRequest(test.method, test.path, nil))
+		Handler(telemetry.NewStore(false, time.Now())).ServeHTTP(response, httptest.NewRequest(test.method, test.path, nil))
 		if response.Code != test.status {
 			t.Errorf("%s %s: got %d, want %d", test.method, test.path, response.Code, test.status)
 		}
 		if test.method == http.MethodHead && response.Body.Len() != 0 {
 			t.Error("HEAD returned a body")
+		}
+	}
+}
+
+func TestTelemetryErrors(t *testing.T) {
+	store := telemetry.NewStore(false, time.Now())
+	for _, test := range []struct {
+		path, code string
+		status     int
+	}{
+		{"/api/telemetry/summary", "disabled", http.StatusServiceUnavailable},
+		{"/api/telemetry/summary?window=0", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=1&window=60", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=abc", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=61", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?utm_source=readme", "disabled", http.StatusServiceUnavailable},
+		{"/api/telemetry/summary?window=60&utm_source=readme", "disabled", http.StatusServiceUnavailable},
+		{"/api/telemetry/summary?window=1&window=60&utm_source=readme", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=&utm_source=readme", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=%2B60", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=60.0", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=%ZZ", "invalid_window", http.StatusBadRequest},
+	} {
+		response := httptest.NewRecorder()
+		Handler(store).ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
+		var body apiError
+		if err := json.NewDecoder(response.Body).Decode(&body); err != nil || response.Code != test.status || body.Code != test.code {
+			t.Errorf("%s: got HTTP %d and %+v (%v)", test.path, response.Code, body, err)
 		}
 	}
 }

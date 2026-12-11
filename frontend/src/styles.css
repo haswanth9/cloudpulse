@@ -831,6 +831,78 @@ tbody tr:hover {
   min-height: 298px;
   padding: 20px 16px;
 }
+.live-panel .panel-header {
+  padding-block: 18px 14px;
+}
+.live-panel h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(19px, 3vw, 25px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.live-panel h1 svg {
+  color: var(--accent);
+}
+.live-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-message {
+  padding: 0 16px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.live-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 16px 14px;
+}
+.live-source {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--canvas);
+}
+.live-source h3 {
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+.live-source dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.live-source dt,
+.live-runtime dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+.live-source dd {
+  font-size: clamp(14px, 2vw, 22px);
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
+.live-runtime {
+  border-top: 1px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.live-runtime div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.live-runtime dd {
+  font-size: 12px;
+  font-weight: 650;
+}
 .chart-loading .skeleton {
   width: 100%;
   height: 100%;
@@ -917,7 +989,8 @@ footer {
   #main,
   #overview,
   #traffic,
-  #services {
+  #services,
+  #live-telemetry {
     scroll-margin-top: 74px;
   }
   .sidebar {
@@ -1002,6 +1075,13 @@ footer {
   }
   .chart-footer {
     gap: 8px;
+  }
+  .live-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 @media (prefers-reduced-motion: reduce) {

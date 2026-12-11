@@ -2,11 +2,19 @@ name: cloudpulse
 
 services:
   api:
+    image: cloudpulse-api:local
     build: ./backend
+    stop_grace_period: 15s
+    environment:
+      CLOUDPULSE_OTLP_METRICS_URL: http://collector:4318/v1/metrics
+      CLOUDPULSE_KAFKA_BROKERS: kafka:9092
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${CLOUDPULSE_API_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      test: ["CMD", "wget", "-q", "--header=X-CloudPulse-Traffic: probe", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -48,6 +56,7 @@ services:
       retries: 12
 
   kafka:
+    image: cloudpulse-kafka:local
     build:
       context: ./infra
       dockerfile: kafka.Dockerfile
@@ -62,6 +71,7 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_DIRS: /var/lib/cloudpulse-kafka
     volumes:
       - kafka-data:/var/lib/cloudpulse-kafka
@@ -72,13 +82,53 @@ services:
       retries: 12
       start_period: 20s
 
+  kafka-init:
+    image: cloudpulse-kafka:local
+    pull_policy: never
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command:
+      - --bootstrap-server
+      - kafka:9092
+      - --create
+      - --if-not-exists
+      - --topic
+      - cloudpulse.metrics.v1
+      - --partitions
+      - "3"
+      - --replication-factor
+      - "1"
+      - --config
+      - retention.ms=3600000
+      - --config
+      - retention.bytes=16777216
+      - --config
+      - segment.ms=600000
+      - --config
+      - max.message.bytes=262144
+
   collector:
-    image: otel/opentelemetry-collector:0.142.0
-    command: ["--config=/etc/otelcol/cloudpulse.yaml"]
+    image: otel/opentelemetry-collector-contrib:0.142.0
+    command: ["--config=/etc/otelcol-contrib/cloudpulse.yaml"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     volumes:
-      - ./infra/otel-collector.yaml:/etc/otelcol/cloudpulse.yaml:ro
+      - ./infra/otel-collector.yaml:/etc/otelcol-contrib/cloudpulse.yaml:ro
     ports:
       - "127.0.0.1:${CLOUDPULSE_COLLECTOR_HEALTH_PORT:-13133}:13133"
+
+  workload:
+    image: cloudpulse-api:local
+    pull_policy: never
+    profiles: [tools]
+    depends_on:
+      api:
+        condition: service_healthy
+    entrypoint: ["/usr/local/bin/cloudpulse-workload"]
+    command: ["-url", "http://api:8080"]
 
 volumes:
   postgres-data:
