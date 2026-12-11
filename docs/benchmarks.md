@@ -58,3 +58,7 @@ The telemetry verifier exercises malformed events, Kafka interruption and recove
 Post-hardening verification passed for all three Compose scripts. The history verifier recorded 173 generated requests and found them after a restart. PostgreSQL recovered and persisted workload traffic produced during the interruption. Redis cache expiration and fallback, Kafka recovery and malformed-record handling, and measured alert lifecycle checks all passed with the existing volumes retained.
 
 Go formatting, vet, build, race, and PostgreSQL integration checks passed. Statement coverage was 57.8% for API, 52.5% for history, 47.2% for operations, and 74.1% for telemetry. The executable entry points were covered by Compose smoke tests and reported zero statement coverage in the Go package suite. All ten Playwright tests passed, and the production build received a separate browser smoke check across the measured workspaces, both themes, keyboard navigation, and mobile layout.
+
+## Portfolio interpretation
+
+The paired history test measured approximately 36.5% lower median latency and 37.6% lower p95 latency for Redis hits compared with misses. These percentages apply only to that paired local test. The Phase 5 post-merge rerun completed the same 3,456 timed requests and 20 cache pairs with zero errors, but latency was higher. At eight workers it measured 78.8–153.47 requests/s and 85.185–168.266 ms p95 across individual runs. The benchmark was paced and does not establish maximum production capacity or an overall speedup.

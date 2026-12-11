@@ -25,3 +25,13 @@
 - Evaluate sustained thresholds for measured HTTP and dependency signals. Persist rules, incidents, acknowledgements, and resolutions, and make them manageable in the local console.
 - Record structured health and alert events and provide searchable, paginated views.
 - Verify migrations, dependency recovery, and the alert lifecycle using the local Compose stack. Keep the setup confined to local development and CI.
+
+## Phase 5 — Security and performance
+
+- Harden local HTTP and container boundaries, scan dependencies, and verify rejection of cross-origin alert mutations.
+- Measure representative endpoints and cache hit and miss behavior with paced loopback workloads. Verify persistence, replay behavior, and dependency recovery.
+
+## Phase 6 — Portfolio and release preparation
+
+- Present the verified local implementation with a recruiter-facing README, current screenshots, architecture diagrams, and a reproducible demo.
+- Prepare resume copy, interview questions, and proposed 1.0.0 release notes. Release publication is subject to approval.
