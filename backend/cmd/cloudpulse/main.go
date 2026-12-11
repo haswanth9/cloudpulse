@@ -91,7 +91,7 @@ func run(logger *slog.Logger) error {
 	defer func() { cancelMonitor(); <-monitorDone }()
 	router := api.Handler(store, db, cache)
 	api.RegisterOperations(router, monitor, operations, store)
-	var handler http.Handler = router
+	var handler http.Handler = api.LocalOnly(router)
 	if enabled {
 		if !telemetry.ValidEndpoint(endpoint) || brokers == "" {
 			return errors.New("configure a valid OTLP /v1/metrics URL and Kafka brokers together")
@@ -141,6 +141,7 @@ func run(logger *slog.Logger) error {
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 	}
 
 	result := make(chan error, 1)

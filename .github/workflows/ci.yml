@@ -33,6 +33,10 @@ jobs:
       - name: Check Go formatting
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
+      - name: Scan reachable Go vulnerabilities
+        env:
+          GOTELEMETRY: "off"
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go test -race ./...
         env:
           CLOUDPULSE_TEST_POSTGRES_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cloudpulse?sslmode=disable
@@ -51,6 +55,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm audit
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
@@ -67,6 +72,7 @@ jobs:
           node-version: "24"
       - run: docker compose config --quiet
       - run: docker compose up --build --wait --wait-timeout 180
+      - run: node scripts/verify-security.mjs
       - name: Verify telemetry, malformed records, and Kafka recovery
         run: node scripts/verify-pipeline.mjs
       - name: Verify history, API restart, cache expiration, and storage recovery

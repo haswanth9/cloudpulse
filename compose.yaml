@@ -4,6 +4,9 @@ services:
   api:
     image: cloudpulse-api:local
     build: ./backend
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
     stop_grace_period: 15s
     environment:
       CLOUDPULSE_OTLP_METRICS_URL: http://collector:4318/v1/metrics
