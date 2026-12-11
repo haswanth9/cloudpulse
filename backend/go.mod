@@ -1,6 +1,6 @@
 module github.com/haswanth9/cloudpulse/backend
 
-go 1.27.0
+go 1.27.5
 
 require (
 	github.com/jackc/pgx/v5 v5.13.0

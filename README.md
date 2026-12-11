@@ -141,3 +141,7 @@ From `frontend`, run `npm run format:check`, `npm run lint`, `npm run typecheck`
 With the Compose stack already running, execute `node --env-file-if-exists=.env scripts/verify-pipeline.mjs` from the root. This checks the live endpoints, sends the local workload, verifies generated HTTP and runtime metrics, injects one malformed Kafka record, and briefly stops and restarts the local Kafka broker to verify recovery. GitHub Actions runs the same script on its isolated Compose stack.
 
 Run `node --env-file-if-exists=.env scripts/verify-history.mjs` to verify persisted workload data, cache hits and expiry, API restart survival, Redis bypass, and PostgreSQL outage recovery. It briefly restarts CloudPulse services and retains their volumes. The Go database integration test runs when `CLOUDPULSE_TEST_POSTGRES_URL` points to an accessible PostgreSQL fixture database. It migrates and cleans up its own temporary schema. GitHub Actions sets up an isolated PostgreSQL instance for this test.
+
+## Local security and performance
+
+Phase 5 adds loopback API request controls, browser-origin checks for alert mutations, dashboard security headers, and dependency scans in CI. See the [local threat model and scan results](docs/security.md) and the [reproducible benchmark report](docs/benchmarks.md).
