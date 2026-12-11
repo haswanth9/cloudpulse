@@ -19,11 +19,9 @@
 - Extend the existing React TypeScript live view with accessible historical charts, data tables, and range selection in both themes.
 - Cache frequently requested summaries and history with expiring Redis keys. Verify database fallback, restart persistence, and local dependency recovery.
 
-## Phase 4 — Production readiness
+## Phase 4 — Operational workspaces and alerting
 
-- Expand service inventory, correlation views, advanced analytics, and alert rules after the historical query path is established.
-- Instrument CloudPulse with OpenTelemetry. Track ingestion errors, consumer lag, end-to-end telemetry latency, and query latency.
-- Add authentication, authorization, tenant isolation, quotas, and secrets management. Test access boundaries and behavior during dependency outages.
-- Set service-level objectives and capacity targets. Run automated load and recovery tests, including Kafka replay and PostgreSQL backup restoration. Use results to revisit telemetry storage and retention limits.
-- Verify Docker image builds, graceful shutdown, and migration compatibility. Document operating and recovery procedures.
-- Run the unit, integration, and end-to-end suites in GitHub Actions. Publish benchmark results only from measured runs and record the environment, workload, and reproduction steps. Keep professional documentation and architecture diagrams current. Report only implemented functionality and verified test and performance results.
+- Build measured live, historical, service, and dependency workspaces with a keyboard command palette. Keep the simulated overview available as a separate demonstration.
+- Evaluate sustained thresholds for measured HTTP and dependency signals. Persist rules, incidents, acknowledgements, and resolutions, and make them manageable in the local console.
+- Record structured health and alert events and provide searchable, paginated views.
+- Verify migrations, dependency recovery, and the alert lifecycle using the local Compose stack. Keep the setup confined to local development and CI.

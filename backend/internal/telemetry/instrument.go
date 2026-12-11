@@ -91,7 +91,7 @@ func Instrument(meter metric.Meter, next http.Handler) (http.Handler, error) {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Polling the preview and checking container health must not create workload metrics.
-		if strings.HasPrefix(r.URL.Path, "/api/telemetry/") || r.Method == http.MethodHead ||
+		if strings.HasPrefix(r.URL.Path, "/api/telemetry/") || strings.HasPrefix(r.URL.Path, "/api/operations/") || r.Method == http.MethodHead ||
 			(r.URL.Path == "/api/health" && r.Header.Get(GeneratedHeader) == "probe") {
 			next.ServeHTTP(w, r)
 			return

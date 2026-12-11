@@ -76,7 +76,22 @@ function format(value: number | null | undefined, unit = "") {
   return value == null ? "—" : number.format(value) + unit;
 }
 
-function HistoryData({ data }: { data: HistoryResult }) {
+const chartMetrics = {
+  requests: "Requests",
+  errorRatePercent: "Error rate (%)",
+  meanLatencyMs: "Mean latency (ms)",
+} as const;
+type ChartMetric = keyof typeof chartMetrics;
+
+function HistoryData({
+  data,
+  metric,
+  asOf,
+}: {
+  data: HistoryResult;
+  metric: ChartMetric;
+  asOf: number;
+}) {
   const byTime = new Map(
     data.buckets.map((bucket) => [Date.parse(bucket.from), bucket]),
   );
@@ -90,21 +105,28 @@ function HistoryData({ data }: { data: HistoryResult }) {
       const bucket = byTime.get(time);
       return {
         time,
-        local: bucket?.local?.requests ?? null,
-        generated: bucket?.generated?.requests ?? null,
+        local: bucket?.local?.[metric] ?? null,
+        generated: bucket?.generated?.[metric] ?? null,
       };
     },
   );
-  const hasRequests = data.buckets.some(
-    (bucket) => bucket.local || bucket.generated,
+  const hasRequests = plot.some(
+    (point) => point.local !== null || point.generated !== null,
   );
+  const completed = plot.filter((point) => point.time + step <= asOf);
+  const [previous, latest] = completed.slice(-2);
+  const source =
+    previous?.local != null && latest?.local != null ? "local" : "generated";
+  const older = previous?.[source];
+  const newer = latest?.[source];
+  const change = older != null && newer != null ? newer - older : null;
   return (
     <>
       {hasRequests && (
         <>
           <figure
             className="history-chart"
-            aria-label="Request counts over time"
+            aria-label={`${chartMetrics[metric]} over time`}
           >
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <LineChart
@@ -125,7 +147,7 @@ function HistoryData({ data }: { data: HistoryResult }) {
                 />
                 <YAxis
                   width={43}
-                  allowDecimals={false}
+                  allowDecimals={metric !== "requests"}
                   tick={{ fill: "var(--muted)", fontSize: 11 }}
                 />
                 <Tooltip
@@ -165,8 +187,22 @@ function HistoryData({ data }: { data: HistoryResult }) {
             <span>
               <i className="history-generated" /> Generated test traffic
             </span>
-            <span className="chart-unit">Requests · UTC</span>
+            <span className="chart-unit">{chartMetrics[metric]} · UTC</span>
           </div>
+          {change !== null && (
+            <p className="history-comparison">
+              {source === "local" ? "Local requests" : "Generated test traffic"}{" "}
+              · Last two complete buckets: {change > 0 ? "+" : ""}
+              {format(
+                change,
+                metric === "errorRatePercent"
+                  ? " pp"
+                  : metric === "meanLatencyMs"
+                    ? " ms"
+                    : " requests",
+              )}
+            </p>
+          )}
         </>
       )}
       <div
@@ -223,12 +259,17 @@ function HistoryData({ data }: { data: HistoryResult }) {
   );
 }
 
-export function HistoryTelemetry() {
+export function HistoryTelemetry({
+  autoRefresh = true,
+}: {
+  autoRefresh?: boolean;
+}) {
   const [range, setRange] = useState<Range>(ranges[0]);
+  const [metric, setMetric] = useState<ChartMetric>("requests");
   const query = useQuery({
     queryKey: ["telemetry-history", range.minutes],
     queryFn: ({ signal }) => readHistory(range, signal),
-    refetchInterval: 15_000,
+    refetchInterval: autoRefresh ? 15_000 : false,
     retry: false,
   });
   return (
@@ -241,6 +282,20 @@ export function HistoryTelemetry() {
           <p>Stored measurements · CloudPulse API</p>
         </div>
         <div className="history-controls">
+          <select
+            aria-label="Historical chart metric"
+            value={metric}
+            onChange={(event) => {
+              const key = event.target.value as ChartMetric;
+              if (key in chartMetrics) setMetric(key);
+            }}
+          >
+            {Object.entries(chartMetrics).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Historical time range"
             value={range.minutes}
@@ -261,7 +316,7 @@ export function HistoryTelemetry() {
             type="button"
             className="icon-button"
             aria-label="Refresh historical telemetry"
-            onClick={() => void query.refetch()}
+            onClick={() => void query.refetch({ cancelRefetch: false })}
             disabled={query.isFetching}
           >
             <RefreshCw size={15} />
@@ -286,7 +341,11 @@ export function HistoryTelemetry() {
           No stored measurements in this range.
         </p>
       ) : (
-        <HistoryData data={query.data} />
+        <HistoryData
+          data={query.data}
+          metric={metric}
+          asOf={query.dataUpdatedAt}
+        />
       )}
     </section>
   );

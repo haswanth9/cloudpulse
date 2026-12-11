@@ -2,12 +2,14 @@ import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
+  Bell,
   ChartNoAxesCombined,
   ChevronRight,
   CircleAlert,
   FlaskConical,
   Gauge,
   LayoutDashboard,
+  ListFilter,
   Menu,
   Moon,
   PanelLeftClose,
@@ -15,6 +17,7 @@ import {
   RadioTower,
   RefreshCw,
   Server,
+  Search,
   Sun,
   X,
 } from "lucide-react";
@@ -35,6 +38,14 @@ import {
 } from "./demo";
 import { useHealth } from "./health";
 import { LiveTelemetry } from "./LiveTelemetry";
+import {
+  AlertWorkspace,
+  EventExplorer,
+  Infrastructure,
+  MonitoringHealth,
+  ServiceMonitoring,
+} from "./Operations";
+import { CommandPalette } from "./CommandPalette";
 import { ServiceHealth, ServiceTable } from "./Services";
 
 const TrafficChart = lazy(() =>
@@ -85,16 +96,41 @@ const metrics = [
 ] as const;
 
 const navigation = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "traffic", label: "Traffic", icon: Activity },
-  { id: "services", label: "Services", icon: Server },
-  { id: "live-telemetry", label: "Live telemetry", icon: RadioTower },
+  { id: "overview", label: "Overview", icon: LayoutDashboard, demo: true },
+  { id: "traffic", label: "Traffic", icon: Activity, demo: true },
+  { id: "services", label: "Services", icon: Server, demo: true },
+  {
+    id: "live-telemetry",
+    label: "Live telemetry",
+    icon: RadioTower,
+    demo: false,
+  },
+  {
+    id: "service-monitoring",
+    label: "Service monitoring",
+    icon: Server,
+    demo: false,
+  },
+  { id: "alerts", label: "Alerts", icon: Bell, demo: false },
+  { id: "events", label: "Event explorer", icon: ListFilter, demo: false },
+  {
+    id: "infrastructure",
+    label: "Infrastructure health",
+    icon: Activity,
+    demo: false,
+  },
 ] as const;
+const serviceDetail = {
+  id: "service-detail",
+  label: "cloudpulse-api",
+  demo: false,
+} as const;
 
 const hourSamples = getSamples("1H");
 const healthyServiceSamples = [6, 6, 6, 5, 6, 6, 6, 6, 5, operationalCount];
 
 function currentSection() {
+  if (window.location.hash === "#service-detail") return serviceDetail;
   return (
     navigation.find(({ id }) => window.location.hash === `#${id}`) ??
     navigation[0]
@@ -142,7 +178,9 @@ export function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [section, setSection] = useState(currentSection);
   const live = section.id === "live-telemetry";
-  const wasLive = useRef(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const wasWorkspace = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [metric, setMetric] = useState<Exclude<Metric, "health">>("requests");
   const [range, setRange] = useState<Range>("1H");
@@ -158,16 +196,36 @@ export function App() {
   }, []);
 
   useLayoutEffect(() => {
-    if (live) {
+    if (!section.demo) {
       window.scrollTo({ top: 0, behavior: "instant" });
       document.getElementById("main")?.focus({ preventScroll: true });
-    } else if (wasLive.current) {
+    } else if (wasWorkspace.current) {
       const target = document.getElementById(section.id);
       target?.scrollIntoView({ behavior: "instant" });
       target?.focus({ preventScroll: true });
     }
-    wasLive.current = live;
-  }, [live, section.id]);
+    wasWorkspace.current = !section.demo;
+  }, [section.demo, section.id]);
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen(true);
+      } else if (
+        !commandOpen &&
+        event.altKey &&
+        event.shiftKey &&
+        (event.code === "Digit1" || event.code === "Digit2")
+      ) {
+        event.preventDefault();
+        window.location.hash =
+          event.code === "Digit1" ? "live-telemetry" : "alerts";
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [commandOpen]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -236,19 +294,33 @@ export function App() {
           </div>
         </div>
         <nav aria-label="Main navigation">
-          <p className="sidebar-text nav-caption">MONITOR</p>
-          {navigation.map(({ id, label, icon: Icon }) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              aria-label={label}
-              title={label}
-              aria-current={section.id === id ? "location" : undefined}
-              onClick={() => setMobileOpen(false)}
-            >
-              <Icon size={18} />
-              <span className="sidebar-text">{label}</span>
-            </a>
+          {[false, true].map((demo) => (
+            <div className="nav-group" key={String(demo)}>
+              <p className="sidebar-text nav-caption">
+                {demo ? "DEMONSTRATION" : "MONITOR"}
+              </p>
+              {navigation
+                .filter((item) => item.demo === demo)
+                .map(({ id, label, icon: Icon }) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    aria-label={label}
+                    title={label}
+                    aria-current={
+                      section.id === id ||
+                      (section.id === "service-detail" &&
+                        id === "service-monitoring")
+                        ? "location"
+                        : undefined
+                    }
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <Icon size={18} />
+                    <span className="sidebar-text">{label}</span>
+                  </a>
+                ))}
+            </div>
           ))}
         </nav>
         <div className="sidebar-bottom">
@@ -301,13 +373,13 @@ export function App() {
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
           <nav className="breadcrumbs" aria-label="Breadcrumb">
-            <span>Monitoring</span>
+            <span>{section.demo ? "Demonstration" : "Monitoring"}</span>
             <ChevronRight size={13} aria-hidden="true" />
             <strong aria-current="location">{section.label}</strong>
           </nav>
           <div className="toolbar">
             <span className="demo-label">
-              {live ? (
+              {!section.demo ? (
                 <>
                   <RadioTower size={14} /> Live data
                 </>
@@ -317,6 +389,14 @@ export function App() {
                 </>
               )}
             </span>
+            <button
+              className="icon-button command-trigger"
+              aria-label="Open command palette"
+              title="Open command palette (Ctrl or Command + K)"
+              onClick={() => setCommandOpen(true)}
+            >
+              <Search size={17} />
+            </button>
             <button
               className="icon-button"
               aria-label={
@@ -335,7 +415,11 @@ export function App() {
         <main id="main" tabIndex={-1}>
           {live ? (
             <>
-              <LiveTelemetry />
+              <LiveTelemetry
+                autoRefresh={autoRefresh}
+                onAutoRefresh={setAutoRefresh}
+              />
+              <MonitoringHealth />
               <Suspense
                 fallback={
                   <p className="live-message" role="status">
@@ -343,9 +427,19 @@ export function App() {
                   </p>
                 }
               >
-                <HistoryTelemetry />
+                <HistoryTelemetry autoRefresh={autoRefresh} />
               </Suspense>
             </>
+          ) : section.id === "service-monitoring" ? (
+            <ServiceMonitoring />
+          ) : section.id === "service-detail" ? (
+            <ServiceMonitoring detail />
+          ) : section.id === "alerts" ? (
+            <AlertWorkspace />
+          ) : section.id === "events" ? (
+            <EventExplorer />
+          ) : section.id === "infrastructure" ? (
+            <Infrastructure />
           ) : (
             <>
               <section className="intro" id="overview" tabIndex={-1}>
@@ -461,6 +555,17 @@ export function App() {
           )}
         </main>
       </div>
+      {commandOpen && (
+        <CommandPalette
+          open
+          commands={navigation}
+          onClose={() => setCommandOpen(false)}
+          onNavigate={(id) => {
+            setMobileOpen(false);
+            window.location.hash = id;
+          }}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           <span>{toast}</span>

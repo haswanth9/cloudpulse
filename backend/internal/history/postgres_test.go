@@ -60,7 +60,7 @@ func TestPostgreSQLHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	var migrations int
-	if err := db.pool.QueryRow(ctx, "SELECT count(*) FROM cloudpulse_schema_migrations").Scan(&migrations); err != nil || migrations != 1 {
+	if err := db.pool.QueryRow(ctx, "SELECT count(*) FROM cloudpulse_schema_migrations").Scan(&migrations); err != nil || migrations != 2 {
 		t.Fatalf("unexpected migration state: %d (%v)", migrations, err)
 	}
 
