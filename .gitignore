@@ -45,6 +45,8 @@ playwright-report/
 /tmp/
 /.tmp/
 /.cache/
+/frontend/.cache/
+/backend/.cache/
 
 # Local service volumes and database backups
 /pgdata/
