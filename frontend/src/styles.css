@@ -834,6 +834,33 @@ tbody tr:hover {
 .live-panel .panel-header {
   padding-block: 18px 14px;
 }
+.history-panel {
+  margin-top: 16px;
+  margin-bottom: 24px;
+}
+.history-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.history-chart {
+  height: 175px;
+  padding: 0 10px;
+}
+.chart-footer .history-generated {
+  height: 0;
+  border-top: 2px dashed var(--blue);
+}
+.history-table {
+  max-height: 270px;
+}
+.history-table table {
+  min-width: 800px;
+}
+.history-table thead {
+  position: sticky;
+  top: 0;
+}
 .live-panel h1 {
   display: flex;
   align-items: center;

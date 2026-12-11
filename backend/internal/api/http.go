@@ -2,12 +2,14 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/haswanth9/cloudpulse/backend/internal/history"
 	"github.com/haswanth9/cloudpulse/backend/internal/telemetry"
 )
 
@@ -16,7 +18,7 @@ type Health struct {
 	Service string `json:"service"`
 }
 
-func Handler(store *telemetry.Store) http.Handler {
+func Handler(store *telemetry.Store, db *history.Database, cache *history.Cache) http.Handler {
 	router := http.NewServeMux()
 	router.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, r, http.StatusOK, Health{Status: "ok", Service: "cloudpulse-api"})
@@ -31,13 +33,26 @@ func Handler(store *telemetry.Store) http.Handler {
 			writeJSON(w, r, http.StatusBadRequest, apiError{Code: "invalid_window", Message: "window must be a single integer from 1 to 60"})
 			return
 		}
-		health, summary := store.Snapshot(time.Now(), seconds)
+		now := time.Now()
+		health, summary := store.Snapshot(now, seconds)
 		if status := availabilityStatus(health); status != http.StatusOK {
 			writeJSON(w, r, status, apiError{Code: health.Status, Message: "Live telemetry is unavailable"})
 			return
 		}
+		if cache != nil {
+			cacheKey := fmt.Sprintf("cloudpulse:v1:live:%d:%d", seconds, now.Unix())
+			var cached telemetry.Summary
+			result := cache.Get(r.Context(), cacheKey, &cached)
+			if result == "HIT" {
+				summary = cached
+			} else if result == "MISS" {
+				cache.Set(r.Context(), cacheKey, summary, 2*time.Second)
+			}
+			w.Header().Set("X-CloudPulse-Cache", result)
+		}
 		writeJSON(w, r, http.StatusOK, summary)
 	})
+	registerHistory(router, db, cache)
 	return router
 }
 

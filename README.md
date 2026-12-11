@@ -37,10 +37,9 @@ flowchart LR
     Collector -->|Batched OTLP protobuf| Kafka[Kafka cloudpulse.metrics.v1]
     Kafka -->|Bounded consumer batches| Worker[Go telemetry consumer]
     Worker -->|60-second in-memory aggregation| API
-    subgraph Local infrastructure
-        Postgres[PostgreSQL]
-        Redis[Redis]
-    end
+    Worker -->|Commit before Kafka offsets| Postgres[PostgreSQL measurements]
+    API -->|Historical queries| Postgres
+    API <-->|Short-lived query cache| Redis[Redis]
 ```
 
 Go records request counts, HTTP 4xx and 5xx counts, duration histograms, goroutine count, and heap object bytes. The SDK exports approximately every three seconds. The preview polls every four seconds and reports mean request latency and HTTP error rate. Workload requests carry the local attribution header `X-CloudPulse-Traffic: generated`. Ordinary requests are labeled local. The header is a local testing convention with no authentication semantics. Preview polling, container liveness probes, and HEAD requests are excluded from the workload metrics.
@@ -56,7 +55,7 @@ docker compose run --rm workload -url http://api:8080 -duration 20s -workers 4
 
 Open **Live telemetry** from the sidebar or use the [direct link](http://127.0.0.1:5173/#live-telemetry). This dedicated view shows measured server-side data. The Overview, Traffic, and Services links open the simulated dashboard. The workload sends a paced mix of successful health checks and expected 404s and reports measured client latency and response counts. Runtime metrics can arrive before any HTTP traffic.
 
-Kafka, the Collector OTLP listener, PostgreSQL, and Redis are on the Compose network. The dashboard, direct API, and Collector health ports bind to loopback. PostgreSQL and Redis remain available for later phases. The local PostgreSQL instance trusts connections on the Compose network. This stack is for local development and CI. Use the root `.env.example` to override published ports, and run `docker compose down` to stop it.
+Kafka, the Collector OTLP listener, PostgreSQL, and Redis are on the Compose network. The dashboard, direct API, and Collector health ports bind to loopback. The local PostgreSQL instance trusts connections on that network. Use the root `.env.example` to override ports and telemetry retention. Run `docker compose down` to stop the stack and keep the named volumes.
 
 ### Live telemetry previews
 
@@ -84,8 +83,19 @@ Traffic objects return `requests`, `errors`, `errorRatePercent`, and `meanLatenc
 
 - Topic `cloudpulse.metrics.v1` carries OTLP `ExportMetricsServiceRequest` protobuf records. The consumer accepts resource attributes `service.name=cloudpulse-api` and `cloudpulse.telemetry.schema_version=1`. HTTP deltas use the fixed `cloudpulse.traffic.source` values `local` and `generated`. Runtime gauges are service-wide. Paths, query strings, request bodies, network addresses, and arbitrary header values are excluded.
 - The Collector batches records, partitions by resource attributes, waits for all in-sync replicas, and has a 64-batch in-memory queue with bounded retries. Compose uses one broker and one replica. Topic retention is configured for one hour and 16 MiB per partition, with Kafka enforcing deletion at segment boundaries.
-- One Go consumer handles up to 32 Kafka records per poll and decodes them with up to four workers before applying and committing offsets. Invalid records are counted and skipped. A 60-second ring and a 512-entry exact-payload deduplication cache bound aggregation memory. The reader automatically resumes after a temporary broker outage.
-- Kafka records can be replayed before offsets are committed. The deduplication cache covers exact recent payloads within one process. SDK, Collector queue, broker, and process failures can lose samples. End-to-end delivery is best effort, with no exactly-once or durable aggregation guarantee. A process restart clears the preview history. Persistent telemetry and multi-replica query state are outside this phase.
+- One Go consumer handles up to 32 Kafka records per poll with up to four decoding workers. Invalid records are counted and skipped. A 60-second ring and a 512-entry cache bound the live preview. With Phase 3 storage enabled, valid records are saved before committing Kafka offsets.
+
+## Phase 3 historical telemetry
+
+The **Historical telemetry** panel in the [live workspace](http://127.0.0.1:5173/#live-telemetry) queries PostgreSQL-backed measurements over 15 minutes, 1 hour, 6 hours, or 24 hours. Generated traffic remains labeled separately. Historical data survives an API restart while the PostgreSQL volume is retained.
+
+Historical queries use `GET /api/telemetry/history?service=cloudpulse-api&from=<RFC3339>&to=<RFC3339>&interval=1m`. Choose a recent UTC range to see your workload. The API allows 1-, 5-, or 15-minute buckets within a 24-hour range and a 240-bucket limit. It returns HTTP 400 for invalid parameters and 503 when an uncached query cannot reach storage. `GET /api/telemetry/storage/health` reports database readiness and cache status and counters.
+
+The [telemetry storage reference](docs/telemetry-storage.md) documents migrations, indexes, aggregation, retention, cache behavior, and replay limitations.
+
+![Dark historical telemetry preview with stored request and runtime measurements](docs/screenshots/historical-telemetry-dark.png)
+
+![Light historical telemetry preview with stored request and runtime measurements](docs/screenshots/historical-telemetry-light.png)
 
 ### Run the API and UI without Compose
 
@@ -111,3 +121,5 @@ From `backend`, run `gofmt -l cmd internal`, `go vet ./...`, `go test ./...`, an
 From `frontend`, run `npm run format:check`, `npm run lint`, `npm run typecheck`, and `npm run build`. Install the Playwright browser with `npx playwright install chromium`, or set `PLAYWRIGHT_CHANNEL` to a supported installed browser such as `msedge`. Then run `npm test`. GitHub Actions runs the checks and a Compose smoke test.
 
 With the Compose stack already running, execute `node --env-file-if-exists=.env scripts/verify-pipeline.mjs` from the root. This checks the live endpoints, sends the local workload, verifies generated HTTP and runtime metrics, injects one malformed Kafka record, and briefly stops and restarts the local Kafka broker to verify recovery. GitHub Actions runs the same script on its isolated Compose stack.
+
+Run `node --env-file-if-exists=.env scripts/verify-history.mjs` to verify persisted workload data, cache hits and expiry, API restart survival, Redis bypass, and PostgreSQL outage recovery. It briefly restarts CloudPulse services and retains their volumes. The Go database integration test runs when `CLOUDPULSE_TEST_POSTGRES_URL` points to an accessible PostgreSQL fixture database. It migrates and cleans up its own temporary schema. GitHub Actions sets up an isolated PostgreSQL instance for this test.

@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/haswanth9/cloudpulse/backend/internal/api"
+	"github.com/haswanth9/cloudpulse/backend/internal/history"
 	"github.com/haswanth9/cloudpulse/backend/internal/telemetry"
 )
 
@@ -35,7 +37,34 @@ func run(logger *slog.Logger) error {
 	brokers := strings.TrimSpace(os.Getenv("CLOUDPULSE_KAFKA_BROKERS"))
 	enabled := endpoint != "" || brokers != ""
 	store := telemetry.NewStore(enabled, time.Now())
-	handler := api.Handler(store)
+	cache := history.NewCache(os.Getenv("CLOUDPULSE_REDIS_ADDR"))
+	defer cache.Close()
+	var db *history.Database
+	var persister telemetry.Persister
+	if dsn := os.Getenv("CLOUDPULSE_DATABASE_URL"); dsn != "" {
+		hours := 168
+		if setting := os.Getenv("CLOUDPULSE_RETENTION_HOURS"); setting != "" {
+			value, err := strconv.Atoi(setting)
+			if err != nil || value < 1 || value > 720 {
+				return errors.New("retention hours must be an integer from 1 to 720")
+			}
+			hours = value
+		}
+		var err error
+		db, err = history.Open(ctx, dsn, time.Duration(hours)*time.Hour)
+		if err != nil {
+			return err
+		}
+		maintenance, cancelMaintenance := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			db.Maintain(maintenance, logger)
+		}()
+		defer func() { cancelMaintenance(); <-done; db.Close() }()
+		persister = db
+	}
+	handler := api.Handler(store, db, cache)
 	if enabled {
 		if !telemetry.ValidEndpoint(endpoint) || brokers == "" {
 			return errors.New("configure a valid OTLP /v1/metrics URL and Kafka brokers together")
@@ -63,7 +92,7 @@ func run(logger *slog.Logger) error {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			telemetry.Run(consumerCtx, client, store, logger)
+			telemetry.Run(consumerCtx, client, store, persister, logger)
 		}()
 		defer func() {
 			cancelConsumer()

@@ -11,6 +11,16 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cloudpulse
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432/tcp"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cloudpulse"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -24,6 +34,8 @@ jobs:
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
       - run: go test -race ./...
+        env:
+          CLOUDPULSE_TEST_POSTGRES_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cloudpulse?sslmode=disable
       - run: go build ./...
 
   frontend:
@@ -57,6 +69,8 @@ jobs:
       - run: docker compose up --build --wait --wait-timeout 180
       - name: Verify telemetry, malformed records, and Kafka recovery
         run: node scripts/verify-pipeline.mjs
+      - name: Verify history, API restart, cache expiration, and storage recovery
+        run: node scripts/verify-history.mjs
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

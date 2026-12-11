@@ -8,6 +8,9 @@ services:
     environment:
       CLOUDPULSE_OTLP_METRICS_URL: http://collector:4318/v1/metrics
       CLOUDPULSE_KAFKA_BROKERS: kafka:9092
+      CLOUDPULSE_DATABASE_URL: postgresql://postgres@postgres:5432/cloudpulse?sslmode=disable
+      CLOUDPULSE_REDIS_ADDR: redis:6379
+      CLOUDPULSE_RETENTION_HOURS: ${CLOUDPULSE_RETENTION_HOURS:-168}
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -47,6 +50,7 @@ services:
 
   redis:
     image: redis:8-alpine
+    command: ["redis-server", "--maxmemory", "32mb", "--maxmemory-policy", "volatile-lru"]
     volumes:
       - redis-data:/data
     healthcheck:

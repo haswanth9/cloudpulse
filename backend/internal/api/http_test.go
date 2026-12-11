@@ -11,7 +11,7 @@ import (
 )
 
 func TestHealth(t *testing.T) {
-	server := httptest.NewServer(Handler(telemetry.NewStore(false, time.Now())))
+	server := httptest.NewServer(Handler(telemetry.NewStore(false, time.Now()), nil, nil))
 	defer server.Close()
 
 	response, err := server.Client().Get(server.URL + "/api/health")
@@ -43,7 +43,7 @@ func TestRouting(t *testing.T) {
 		{http.MethodGet, "/missing", http.StatusNotFound},
 	} {
 		response := httptest.NewRecorder()
-		Handler(telemetry.NewStore(false, time.Now())).ServeHTTP(response, httptest.NewRequest(test.method, test.path, nil))
+		Handler(telemetry.NewStore(false, time.Now()), nil, nil).ServeHTTP(response, httptest.NewRequest(test.method, test.path, nil))
 		if response.Code != test.status {
 			t.Errorf("%s %s: got %d, want %d", test.method, test.path, response.Code, test.status)
 		}
@@ -73,7 +73,7 @@ func TestTelemetryErrors(t *testing.T) {
 		{"/api/telemetry/summary?window=%ZZ", "invalid_window", http.StatusBadRequest},
 	} {
 		response := httptest.NewRecorder()
-		Handler(store).ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
+		Handler(store, nil, nil).ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
 		var body apiError
 		if err := json.NewDecoder(response.Body).Decode(&body); err != nil || response.Code != test.status || body.Code != test.code {
 			t.Errorf("%s: got HTTP %d and %+v (%v)", test.path, response.Code, body, err)
