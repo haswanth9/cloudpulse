@@ -48,6 +48,10 @@ assert.equal((await get("/")).status, 200);
 assert.deepEqual(await (await get("/api/health")).json(), { status: "ok", service: "cloudpulse-api" });
 assert.equal((await get("/api/telemetry/summary?window=61")).status, 400);
 await until("pipeline readiness", async () => (await health()).status === "healthy");
+const tracked = await get("/api/telemetry/summary?window=60&utm_source=local-smoke");
+assert.equal(tracked.status, 200);
+assert.equal((await tracked.json()).windowSeconds, 60);
+assert.equal((await get("/api/telemetry/summary?window=60&window=1&utm_source=local-smoke")).status, 400);
 
 compose("run", "--rm", "--no-deps", "workload", "-url", "http://api:8080", "-duration", "8s");
 assert.equal((await get("/api/workload-missing", generated)).status, 404);

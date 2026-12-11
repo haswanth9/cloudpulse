@@ -831,8 +831,19 @@ tbody tr:hover {
   min-height: 298px;
   padding: 20px 16px;
 }
-.live-panel {
-  margin-top: 16px;
+.live-panel .panel-header {
+  padding-block: 18px 14px;
+}
+.live-panel h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(19px, 3vw, 25px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.live-panel h1 svg {
+  color: var(--accent);
 }
 .live-actions {
   display: flex;

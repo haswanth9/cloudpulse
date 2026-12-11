@@ -151,9 +151,9 @@ export function LiveTelemetry() {
     >
       <div className="panel-header">
         <div>
-          <h2 id="live-title">
+          <h1 id="live-title">
             <RadioTower size={16} /> Live telemetry preview
-          </h2>
+          </h1>
           <p>Measured HTTP activity from the local API · Rolling 60 seconds</p>
         </div>
         <div className="live-actions">

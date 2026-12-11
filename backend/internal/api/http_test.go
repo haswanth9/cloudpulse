@@ -64,7 +64,13 @@ func TestTelemetryErrors(t *testing.T) {
 		{"/api/telemetry/summary?window=1&window=60", "invalid_window", http.StatusBadRequest},
 		{"/api/telemetry/summary?window=abc", "invalid_window", http.StatusBadRequest},
 		{"/api/telemetry/summary?window=61", "invalid_window", http.StatusBadRequest},
-		{"/api/telemetry/summary?extra=example", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?utm_source=readme", "disabled", http.StatusServiceUnavailable},
+		{"/api/telemetry/summary?window=60&utm_source=readme", "disabled", http.StatusServiceUnavailable},
+		{"/api/telemetry/summary?window=1&window=60&utm_source=readme", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=&utm_source=readme", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=%2B60", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=60.0", "invalid_window", http.StatusBadRequest},
+		{"/api/telemetry/summary?window=%ZZ", "invalid_window", http.StatusBadRequest},
 	} {
 		response := httptest.NewRecorder()
 		Handler(store).ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))

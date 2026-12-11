@@ -37,10 +37,18 @@ test("labels actual and generated telemetry, and clears values on disconnect", a
     await route.fulfill(payload);
   });
   await page.goto("/");
+  await expect(page.getByText("Simulated data", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Live telemetry preview" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Live telemetry" }).click();
   const panel = page.getByRole("region", { name: "Live telemetry preview" });
   await expect(panel.getByText("Loading", { exact: true })).toBeVisible();
   respond();
-  await page.getByRole("link", { name: "Live telemetry" }).click();
+  await expect(page.getByText("Simulated data", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("main")).toBeFocused();
   await expect(
     page.getByRole("navigation", { name: "Breadcrumb" }),
   ).toContainText("Live telemetry");
@@ -78,4 +86,35 @@ test("labels actual and generated telemetry, and clears values on disconnect", a
   payload = { status: 500, json: {} };
   await refresh.click();
   await expect(panel.getByRole("alert")).toContainText("could not be read");
+});
+
+test("opens live telemetry directly on mobile and returns to the simulated overview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok", service: "cloudpulse-api" } }),
+  );
+  await page.route(endpoint, (route) => route.fulfill({ json: summary }));
+  await page.goto("/#live-telemetry");
+  const heading = page.getByRole("heading", {
+    name: "Live telemetry preview",
+    level: 1,
+  });
+  await expect(heading).toBeInViewport();
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: "Infrastructure overview" }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Simulated data", { exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Infrastructure overview" }),
+  ).toBeInViewport();
+  await expect(page.getByText("Simulated data", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(heading).toBeInViewport();
 });

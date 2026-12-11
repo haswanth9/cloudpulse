@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"runtime/metrics"
-	"strconv"
 	"strings"
 	"time"
 
@@ -133,9 +132,4 @@ func (w *statusWriter) Write(body []byte) (int, error) {
 		w.WriteHeader(http.StatusOK)
 	}
 	return w.ResponseWriter.Write(body)
-}
-
-func ValidWindow(value string) (int, bool) {
-	seconds, err := strconv.Atoi(value)
-	return seconds, err == nil && seconds >= 1 && seconds <= 60
 }

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/haswanth9/cloudpulse/backend/internal/telemetry"
@@ -24,18 +26,10 @@ func Handler(store *telemetry.Store) http.Handler {
 		writeJSON(w, r, availabilityStatus(health), health)
 	})
 	router.HandleFunc("GET /api/telemetry/summary", func(w http.ResponseWriter, r *http.Request) {
-		seconds := 60
-		if r.URL.RawQuery != "" {
-			query, err := url.ParseQuery(r.URL.RawQuery)
-			values := query["window"]
-			ok := false
-			if err == nil && len(query) == 1 && len(values) == 1 {
-				seconds, ok = telemetry.ValidWindow(values[0])
-			}
-			if !ok {
-				writeJSON(w, r, http.StatusBadRequest, apiError{Code: "invalid_window", Message: "window must be a single integer from 1 to 60"})
-				return
-			}
+		seconds, ok := summaryWindow(r.URL.RawQuery)
+		if !ok {
+			writeJSON(w, r, http.StatusBadRequest, apiError{Code: "invalid_window", Message: "window must be a single integer from 1 to 60"})
+			return
 		}
 		health, summary := store.Snapshot(time.Now(), seconds)
 		if status := availabilityStatus(health); status != http.StatusOK {
@@ -45,6 +39,22 @@ func Handler(store *telemetry.Store) http.Handler {
 		writeJSON(w, r, http.StatusOK, summary)
 	})
 	return router
+}
+
+func summaryWindow(rawQuery string) (int, bool) {
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return 0, false
+	}
+	values, present := query["window"]
+	if !present {
+		return 60, true
+	}
+	if len(values) != 1 || strings.Trim(values[0], "0123456789") != "" {
+		return 0, false
+	}
+	seconds, err := strconv.Atoi(values[0])
+	return seconds, err == nil && seconds >= 1 && seconds <= 60
 }
 
 type apiError struct {

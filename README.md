@@ -54,23 +54,29 @@ docker compose up --build --wait
 docker compose run --rm workload -url http://api:8080 -duration 20s -workers 4
 ```
 
-Open the [live telemetry preview](http://127.0.0.1:5173/#live-telemetry). The workload sends a paced mix of successful health checks and expected 404s. It reports measured client latency and response counts. The live preview uses measured server-side data and displays availability errors instead of returning to the Phase 1 fixtures. Runtime metrics can arrive before any HTTP traffic.
+Open **Live telemetry** from the sidebar or use the [direct link](http://127.0.0.1:5173/#live-telemetry). This dedicated view shows measured server-side data. The Overview, Traffic, and Services links open the simulated dashboard. The workload sends a paced mix of successful health checks and expected 404s and reports measured client latency and response counts. Runtime metrics can arrive before any HTTP traffic.
 
 Kafka, the Collector OTLP listener, PostgreSQL, and Redis are on the Compose network. The dashboard, direct API, and Collector health ports bind to loopback. PostgreSQL and Redis remain available for later phases. The local PostgreSQL instance trusts connections on the Compose network. This stack is for local development and CI. Use the root `.env.example` to override published ports, and run `docker compose down` to stop it.
+
+### Live telemetry previews
+
+![Dark live telemetry view with local requests, labeled generated test traffic, and Go runtime measurements](docs/screenshots/live-telemetry-dark.png)
+
+![Light live telemetry view with the same local measurements and generated test traffic](docs/screenshots/live-telemetry-light.png)
 
 ### API examples
 
 ```sh
 curl http://127.0.0.1:8080/api/health
 curl http://127.0.0.1:8080/api/telemetry/health
-curl "http://127.0.0.1:8080/api/telemetry/summary?window=60"
+curl "http://127.0.0.1:8080/api/telemetry/summary?window=60&utm_source=readme"
 ```
 
 | Endpoint | Status and response |
 | --- | --- |
 | `GET /api/health` | `200` with process liveness, independent of Kafka |
 | `GET /api/telemetry/health` | `200` when Kafka is reachable and a recent sample has arrived, or `503` while starting, disconnected, or disabled. Returns broker reachability, the last sample timestamp, and processed, rejected, and duplicate record counts |
-| `GET /api/telemetry/summary` | `200` with `windowSeconds`, `asOf`, separate `local` and `generated` traffic objects, and the latest fresh `runtime` gauges. `window` accepts an integer from 1 to 60 and defaults to 60. Invalid or repeated parameters return `400`. An unavailable stream returns `503` |
+| `GET /api/telemetry/summary` | `200` with `windowSeconds`, `asOf`, separate `local` and `generated` traffic objects, and the latest fresh `runtime` gauges. `window` accepts one integer from 1 to 60 and defaults to 60. Invalid or repeated `window` values and malformed query strings return `400`. Well-formed unrelated parameters such as `utm_source` are ignored. An unavailable stream returns `503` |
 
 Traffic objects return `requests`, `errors`, `errorRatePercent`, and `meanLatencyMs`. A rate or latency is `null` when there are no corresponding observations. Request counts use the second in which the SDK collected the delta. Freshness is based on sample time, with an 18-second allowance. The telemetry routes return generic JSON errors and never return Kafka payloads or connection details.
 
