@@ -103,7 +103,7 @@ func TestBatchRejectsMalformedAndDeduplicates(t *testing.T) {
 		records = append(records, &kgo.Record{Value: counterRecord(t, Version, now.Add(-time.Duration(i+1)*time.Millisecond), 2)})
 	}
 	records = append(records, records[0], &kgo.Record{Value: []byte{0xff, 0xff}})
-	if !processBatch(context.Background(), records, store, func(string) {}) {
+	if !processBatch(context.Background(), records, store, nil, func(string) {}) {
 		t.Fatal("batch was canceled")
 	}
 	h, s := store.Snapshot(now, 60)
@@ -112,7 +112,7 @@ func TestBatchRejectsMalformedAndDeduplicates(t *testing.T) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	stop()
-	if processBatch(ctx, records, store, func(string) {}) {
+	if processBatch(ctx, records, store, nil, func(string) {}) {
 		t.Fatal("canceled batch succeeded")
 	}
 	for _, data := range [][]byte{

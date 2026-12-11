@@ -43,6 +43,12 @@ const TrafficChart = lazy(() =>
   })),
 );
 
+const HistoryTelemetry = lazy(() =>
+  import("./HistoryTelemetry").then(({ HistoryTelemetry }) => ({
+    default: HistoryTelemetry,
+  })),
+);
+
 const metrics = [
   {
     id: "requests",
@@ -328,7 +334,18 @@ export function App() {
 
         <main id="main" tabIndex={-1}>
           {live ? (
-            <LiveTelemetry />
+            <>
+              <LiveTelemetry />
+              <Suspense
+                fallback={
+                  <p className="live-message" role="status">
+                    Loading historical preview…
+                  </p>
+                }
+              >
+                <HistoryTelemetry />
+              </Suspense>
+            </>
           ) : (
             <>
               <section className="intro" id="overview" tabIndex={-1}>

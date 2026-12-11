@@ -56,7 +56,7 @@ func decode(data []byte) ([]point, error) {
 			}
 		}
 	}
-	if len(points) == 0 {
+	if len(points) == 0 || len(points) > 128 {
 		return nil, invalidRecord
 	}
 	return points, nil
