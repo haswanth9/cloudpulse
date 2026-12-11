@@ -71,6 +71,8 @@ jobs:
         run: node scripts/verify-pipeline.mjs
       - name: Verify history, API restart, cache expiration, and storage recovery
         run: node scripts/verify-history.mjs
+      - name: Verify measured alert lifecycle and operational events
+        run: node scripts/verify-operations.mjs
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

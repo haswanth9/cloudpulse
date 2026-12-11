@@ -18,7 +18,7 @@ type Health struct {
 	Service string `json:"service"`
 }
 
-func Handler(store *telemetry.Store, db *history.Database, cache *history.Cache) http.Handler {
+func Handler(store *telemetry.Store, db *history.Database, cache *history.Cache) *http.ServeMux {
 	router := http.NewServeMux()
 	router.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, r, http.StatusOK, Health{Status: "ok", Service: "cloudpulse-api"})

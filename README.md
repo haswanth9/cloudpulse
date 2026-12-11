@@ -114,6 +114,24 @@ npm run dev
 
 The dashboard is at `http://127.0.0.1:5173/`, and the API is at `http://127.0.0.1:8080/`. Without both telemetry environment settings, the live preview shows Disabled while Phase 1 functionality remains available. See the backend and frontend `.env.example` files for overrides. Collector health in Compose is at `http://127.0.0.1:13133/`.
 
+## Phase 4 local operations
+
+The [measured workspace](http://127.0.0.1:5173/#live-telemetry) combines live and historical telemetry. The sidebar also opens [service monitoring](http://127.0.0.1:5173/#service-monitoring), [alerts](http://127.0.0.1:5173/#alerts), the [event explorer](http://127.0.0.1:5173/#events), and [infrastructure health](http://127.0.0.1:5173/#infrastructure). The Overview remains a separate demonstration workspace.
+
+The [operations reference](docs/operations.md) documents the API, migration, scheduler, retention, shortcuts, and local verification. Run `node scripts/verify-operations.mjs` after starting the Compose stack to exercise the measured alert lifecycle.
+
+### Operations gallery
+
+![CloudPulse monitoring workspace with measured traffic and dependency status](docs/screenshots/phase4-monitoring.png)
+
+| Workspace | Screenshot |
+| --- | --- |
+| Historical analytics | [Desktop](docs/screenshots/phase4-history.png) |
+| Measured service details | [Desktop](docs/screenshots/phase4-service.png) |
+| Alert management | [Desktop](docs/screenshots/phase4-alerts.png) |
+| Operational event explorer | [Desktop](docs/screenshots/phase4-events.png) |
+| Infrastructure health | [Dark](docs/screenshots/phase4-infrastructure.png) · [Light](docs/screenshots/phase4-light.png) · [Mobile](docs/screenshots/phase4-mobile.png) |
+
 ### Quality checks
 
 From `backend`, run `gofmt -l cmd internal`, `go vet ./...`, `go test ./...`, and `go build ./...`. In an environment with C tooling enabled, run `go test -race ./...` as CI does.

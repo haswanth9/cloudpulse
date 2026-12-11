@@ -14,6 +14,7 @@ import (
 
 	"github.com/haswanth9/cloudpulse/backend/internal/api"
 	"github.com/haswanth9/cloudpulse/backend/internal/history"
+	"github.com/haswanth9/cloudpulse/backend/internal/ops"
 	"github.com/haswanth9/cloudpulse/backend/internal/telemetry"
 )
 
@@ -64,7 +65,33 @@ func run(logger *slog.Logger) error {
 		defer func() { cancelMaintenance(); <-done; db.Close() }()
 		persister = db
 	}
-	handler := api.Handler(store, db, cache)
+	collector := os.Getenv("CLOUDPULSE_COLLECTOR_HEALTH_URL")
+	if !ops.ValidCollector(collector) {
+		return errors.New("collector health URL must point to the local Collector")
+	}
+	retention := 168
+	if setting := os.Getenv("CLOUDPULSE_OPERATIONS_RETENTION_HOURS"); setting != "" {
+		value, err := strconv.Atoi(setting)
+		if err != nil || value < 1 || value > 720 {
+			return errors.New("operations retention must be from 1 to 720 hours")
+		}
+		retention = value
+	}
+	var operations *ops.Store
+	if db != nil {
+		operations = ops.NewStore(db.Pool())
+	}
+	monitor := ops.NewMonitor(store, db, cache, collector)
+	monitorCtx, cancelMonitor := context.WithCancel(ctx)
+	monitorDone := make(chan struct{})
+	go func() {
+		defer close(monitorDone)
+		monitor.Run(monitorCtx, operations, time.Duration(retention)*time.Hour, logger)
+	}()
+	defer func() { cancelMonitor(); <-monitorDone }()
+	router := api.Handler(store, db, cache)
+	api.RegisterOperations(router, monitor, operations, store)
+	var handler http.Handler = router
 	if enabled {
 		if !telemetry.ValidEndpoint(endpoint) || brokers == "" {
 			return errors.New("configure a valid OTLP /v1/metrics URL and Kafka brokers together")

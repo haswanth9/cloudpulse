@@ -87,6 +87,10 @@ function TrafficMetrics({ title, data }: { title: string; data: Traffic }) {
           <dd>{count.format(data.requests)}</dd>
         </div>
         <div>
+          <dt>Throughput</dt>
+          <dd>{decimal.format(data.requests / 60)} req/s</dd>
+        </div>
+        <div>
           <dt>HTTP error rate</dt>
           <dd>
             {data.errorRatePercent === null
@@ -107,12 +111,18 @@ function TrafficMetrics({ title, data }: { title: string; data: Traffic }) {
   );
 }
 
-export function LiveTelemetry() {
+export function LiveTelemetry({
+  autoRefresh,
+  onAutoRefresh,
+}: {
+  autoRefresh: boolean;
+  onAutoRefresh: (enabled: boolean) => void;
+}) {
   const query = useQuery({
     queryKey: ["live-telemetry", 60],
     queryFn: ({ signal }) => readTelemetry(signal),
     retry: false,
-    refetchInterval: 4000,
+    refetchInterval: autoRefresh ? 5000 : false,
   });
   const result = query.data;
   const current =
@@ -157,6 +167,14 @@ export function LiveTelemetry() {
           <p>Measured HTTP activity from the local API · Rolling 60 seconds</p>
         </div>
         <div className="live-actions">
+          <label className="live-auto">
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(event) => onAutoRefresh(event.target.checked)}
+            />{" "}
+            Auto refresh
+          </label>
           <span
             className={`status-chip ${current ? "success" : "warning"}`}
             role="status"
@@ -169,13 +187,28 @@ export function LiveTelemetry() {
             type="button"
             aria-label="Refresh live telemetry"
             title="Refresh live telemetry"
-            onClick={() => void query.refetch()}
+            onClick={() => void query.refetch({ cancelRefetch: false })}
             disabled={query.isFetching}
           >
             <RefreshCw size={15} />
           </button>
         </div>
       </div>
+      {query.isPending && (
+        <div className="live-loading" aria-hidden="true">
+          <span className="skeleton" />
+          <span className="skeleton" />
+        </div>
+      )}
+      {current && (
+        <p className="live-timestamp">
+          Last updated{" "}
+          {new Date(current.asOf).toLocaleTimeString(undefined, {
+            timeZone: "UTC",
+          })}{" "}
+          UTC
+        </p>
+      )}
       {message && (
         <div
           className="live-message"

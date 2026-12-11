@@ -40,6 +40,8 @@ func Open(ctx context.Context, dsn string, retention time.Duration) (*Database, 
 
 func (d *Database) Close() { d.pool.Close() }
 
+func (d *Database) Pool() *pgxpool.Pool { return d.pool }
+
 func (d *Database) Migrate(ctx context.Context) error {
 	err := pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(3972537103)"); err != nil {

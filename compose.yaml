@@ -10,6 +10,8 @@ services:
       CLOUDPULSE_KAFKA_BROKERS: kafka:9092
       CLOUDPULSE_DATABASE_URL: postgresql://postgres@postgres:5432/cloudpulse?sslmode=disable
       CLOUDPULSE_REDIS_ADDR: redis:6379
+      CLOUDPULSE_COLLECTOR_HEALTH_URL: http://collector:13133/
+      CLOUDPULSE_OPERATIONS_RETENTION_HOURS: ${CLOUDPULSE_OPERATIONS_RETENTION_HOURS:-168}
       CLOUDPULSE_RETENTION_HOURS: ${CLOUDPULSE_RETENTION_HOURS:-168}
     depends_on:
       kafka-init:
