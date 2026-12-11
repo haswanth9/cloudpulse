@@ -3,6 +3,12 @@ import AxeBuilder from "@axe-core/playwright";
 
 const healthURL = "**/api/health";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/telemetry/summary?*", (route) =>
+    route.fulfill({ status: 503, json: { code: "disabled" } }),
+  );
+});
+
 test("switches chart and range, filters services, and persists theme", async ({
   page,
 }) => {

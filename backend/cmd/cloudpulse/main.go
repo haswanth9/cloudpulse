@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/haswanth9/cloudpulse/backend/internal/api"
+	"github.com/haswanth9/cloudpulse/backend/internal/telemetry"
 )
 
 func main() {
@@ -27,17 +29,63 @@ func run(logger *slog.Logger) error {
 		address = "127.0.0.1:8080"
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	endpoint := os.Getenv("CLOUDPULSE_OTLP_METRICS_URL")
+	brokers := strings.TrimSpace(os.Getenv("CLOUDPULSE_KAFKA_BROKERS"))
+	enabled := endpoint != "" || brokers != ""
+	store := telemetry.NewStore(enabled, time.Now())
+	handler := api.Handler(store)
+	if enabled {
+		if !telemetry.ValidEndpoint(endpoint) || brokers == "" {
+			return errors.New("configure a valid OTLP /v1/metrics URL and Kafka brokers together")
+		}
+		provider, err := telemetry.StartMetrics(ctx, endpoint, logger)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := provider.Shutdown(shutdown); err != nil {
+				logger.Warn("OpenTelemetry shutdown did not complete")
+			}
+		}()
+		handler, err = telemetry.Instrument(provider.Meter("cloudpulse"), handler)
+		if err != nil {
+			return err
+		}
+		client, err := telemetry.NewConsumer(strings.Split(brokers, ","))
+		if err != nil {
+			return err
+		}
+		consumerCtx, cancelConsumer := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			telemetry.Run(consumerCtx, client, store, logger)
+		}()
+		defer func() {
+			cancelConsumer()
+			<-done
+			leave, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			if err := client.LeaveGroupContext(leave); err != nil {
+				logger.Warn("Kafka group leave did not complete")
+			}
+			client.CloseAllowingRebalance()
+		}()
+		logger.Info("telemetry pipeline enabled", "topic", telemetry.Topic)
+	}
+
 	server := &http.Server{
 		Addr:              address,
-		Handler:           api.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	result := make(chan error, 1)
 	go func() {

@@ -12,6 +12,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  RadioTower,
   RefreshCw,
   Server,
   Sun,
@@ -26,6 +27,7 @@ import {
   type Range,
 } from "./demo";
 import { useHealth } from "./health";
+import { LiveTelemetry } from "./LiveTelemetry";
 import { ServiceHealth, ServiceTable } from "./Services";
 
 const TrafficChart = lazy(() =>
@@ -73,6 +75,7 @@ const navigation = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "traffic", label: "Traffic", icon: Activity },
   { id: "services", label: "Services", icon: Server },
+  { id: "live-telemetry", label: "Live telemetry", icon: RadioTower },
 ] as const;
 
 const hourSamples = getSamples("1H");
@@ -393,6 +396,7 @@ export function App() {
             <ServiceHealth />
           </div>
           <ServiceTable />
+          <LiveTelemetry />
           <footer>
             CloudPulse <span>·</span> Demonstration telemetry
           </footer>

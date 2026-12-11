@@ -5,18 +5,43 @@ extensions:
 receivers:
   otlp:
     protocols:
-      grpc:
-        endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
+        max_request_body_size: 262144
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  batch:
+    timeout: 1s
+    send_batch_size: 128
+    send_batch_max_size: 128
 
 exporters:
-  debug:
-    verbosity: basic
+  kafka:
+    brokers: [kafka:9092]
+    metrics:
+      topic: cloudpulse.metrics.v1
+      encoding: otlp_proto
+    partition_metrics_by_resource_attributes: true
+    producer:
+      required_acks: -1
+      max_message_bytes: 262144
+      allow_auto_topic_creation: false
+    sending_queue:
+      queue_size: 64
+      num_consumers: 1
+    retry_on_failure:
+      initial_interval: 1s
+      max_interval: 4s
+      max_elapsed_time: 20s
 
 service:
   extensions: [health_check]
   pipelines:
     metrics:
       receivers: [otlp]
-      exporters: [debug]
+      processors: [memory_limiter, batch]
+      exporters: [kafka]
